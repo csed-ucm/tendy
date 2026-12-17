@@ -45,4 +45,4 @@ The pilot study (N=7, within-subjects) produced the **"Invisible Friction"** fin
 - [User stories](user-stories.md) / [Use cases](use-cases.md) — who uses Tendy and how.
 - [Diagrams](diagrams.md) — check-in sequence.
 - [ADRs](adr/index.md) — decision record index (Discussions not enabled; proposed topics listed).
-- [Roadmap](roadmap.md) — phases and the tendy-2 successor placeholder.
+- [Roadmap](roadmap.md) — phases; QR system ported to a CSE120 attendance app.

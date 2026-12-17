@@ -23,11 +23,11 @@ Tendy is a **research prototype** (status: published, CSCI 2025 LNCS). Roadmap i
 - [ ] Adversarial evaluation: relay attacks (QR), BLE spoofing, face-replay — quantified success rates
 - [ ] Mitigations for lecture-hall Wi-Fi dependence (biometric uploads)
 
-## tendy-2 (successor placeholder)
+## CSE120 attendance app (QR system port)
 
-Tendy-2 is **not started**. When it is, it should:
+Per the CSED Phase-4 review (2026-12), the multi-modal attendance research is **composted**: the BLE and biometric findings are archived as lessons from the CSCI 2025 paper. **Only the dynamic QR (TOTP) system carries forward**, and it will be ported into a proper attendance app for CSE120. When that app is built, it should:
 
 - Keep the **backend-first verification authority** (server validates evidence; client never trusted).
-- Keep the **ephemeral biometric audit** principle (session-cache only; delete at class end) — cite the CSCI 2025 paper for the privacy-tax finding.
-- Treat **BLE as a proximity indicator**, never identity proof.
+- Keep the **TOTP sliding-window (3 consecutive codes)** anti-relay behavior from the QR modality.
+- Drop BLE-as-identity and biometric-liveness as attendance proof (composted).
 - Publish ADR proposals in GitHub Discussions (category *ADRs*) before architecture changes.

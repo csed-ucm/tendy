@@ -17,7 +17,7 @@ Tendy has **no materialized ADRs yet** — GitHub Discussions (category *ADRs*) 
 | 0003 | BLE = proximity indicator, not identity proof | proposed | RSSI threshold prevents hallway check-ins but cannot establish identity. |
 | 0004 | TOTP sliding window (3 consecutive codes) for dynamic QR | proposed | Single-code relay/screenshot reuse is rejected; 2 s code rotation. |
 | 0005 | No student data in repository; de-identified logs only | proposed | `paper/study/` artifacts are de-identified; no PII or face templates committed. |
-| 0006 | tendy-2 successor (offline-first, signed proof of attendance) | proposed | Paper future work: Ed25519-signed proofs queued and background-uploaded. |
+| 0006 | CSE120 attendance app port (offline-first, signed proof of attendance) | proposed | Paper future work: Ed25519-signed proofs queued and background-uploaded; QR system ported to a CSE120 attendance app. |
 
 ## How to add a decision (once Discussions is enabled)
 
