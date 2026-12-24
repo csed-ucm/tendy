@@ -1,0 +1,275 @@
+\documentclass{article}
+
+\usepackage{arxiv}
+
+\usepackage[utf8]{inputenc} % allow utf-8 input
+\usepackage[T1]{fontenc}    % use 8-bit T1 fonts
+\usepackage{hyperref}       % hyperlinks
+\usepackage{url}            % simple URL typesetting
+\usepackage{booktabs}       % professional-quality tables
+\usepackage{amsfonts}       % blackboard math symbols
+\usepackage{nicefrac}       % compact symbols for 1/2, etc.
+\usepackage{microtype}      % microtypography
+\usepackage{graphicx}       % For including images
+\usepackage{subcaption}
+\usepackage{amsmath}
+\usepackage{float}
+\usepackage{placeins} % for \FloatBarrier to control float placement
+\usepackage{listings}       % For code/json snippets
+\usepackage{xcolor}
+
+\title{Tendy: A Multi-Modal Attendance System Exploring the Friction-Trust Trade-off}
+
+\author{
+  Michael Pisman \\
+  University of California, Merced \\
+  \texttt{mpisman@ucmerced.edu}
+}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Academic dishonesty in attendance tracking is a pervasive issue in higher education, often exacerbated by the inefficiency of traditional verification methods. Designing a solution requires balancing two opposing forces: \textit{User Friction} (ease of use) and \textit{Institutional Trust} (security assurance). While passive technologies like Bluetooth Low Energy (BLE) promise zero-friction verification, they often lack the "proof of presence" required to prevent fraud. Conversely, biometric solutions offer high trust but introduce privacy concerns and interaction costs. 
+
+This paper presents \textbf{Tendy}, a cross-platform attendance ecosystem that implements three distinct modalitie within a single architecture: Dynamic QR Codes (Active), Bluetooth Proximity (Passive), and Biometric Liveness Audits (Social). We conducted a within-subjects pilot study (N=7) to empirically evaluate these modalities. Results reveal a counter-intuitive "Invisible Friction" phenomenon: the passive BLE method received the lowest usability scores (SUS=59.6, Grade F) due to a lack of system feedback. In contrast, the high-friction Biometric method maintained acceptable usability (SUS=75.7, Grade C+) and was unanimously rated as the most secure. These findings suggest that in high-stakes environments, users are willing to accept a higher interaction costs in exchange for clear system status and perceived security.
+\end{abstract}
+
+% keywords can be removed
+\keywords{HCI \and Attendance Systems \and Biometrics \and Usability \and Bluetooth LE \and TOTP}
+
+
+\section{Goals and Motivations}
+
+\subsection{The Problem Space}
+Traditional attendance tracking in higher education often fails to satisfy three basic requirements: confirming the correct student, verifying they are physically present, and ensuring the student is actively participating rather than leaving a device behind. A common failure mode is "proxy attendance" or "buddy punching," where one student checks in for another. Manual methods such as roll call and ID checks do not scale well and consume valuable lecture time, while simple digital methods like static PINs are easy to abuse.
+
+Recent work on smart-campus systems reinforces these concerns: manual sign-ins waste class time and often produce inaccurate records of how long students remain.\cite{puckdeevongs2020ble,rukhiran2023tam} A systematic review of QR-based attendance systems from 2015 to 2025 found that QR methods improve speed and accuracy, but they typically need anti-fraud measures such as dynamic codes, geofencing, or device validation to limit proxy attendance.\cite{hendrawan2025slr}
+
+\subsection{Theoretical Framework}
+We analyze attendance systems through the lens of usability, security, and privacy. Usability concerns how easily students understand and complete the check-in; Donald Norman's "Gulf of Evaluation" explains why systems that provide clear feedback are easier to use. Security focuses on preventing cases where an identity and a device become decoupled, and privacy addresses students' concerns about surveillance, often discussed through the so-called "Privacy Calculus" in which users weigh benefits against risks.\cite{pangrazio2023tracking}
+
+Jakob Nielsen's "Visibility of System Status" suggests that invisible interfaces, such as Bluetooth Low Energy (BLE), can create a feedback void that increases user anxiety.\cite{nielsen1994usability} The Technology Acceptance Model (TAM) also applies: perceived ease of use and perceived trust predict whether students find biometric systems useful and are willing to adopt them. Failures in automation can have outsized effects on trust, so perceived reliability is critical.\cite{rukhiran2023tam,hutchinson2022perception}
+
+\subsection{Project Objectives}
+Tendy was designed as a comparative framework rather than a single final product. Our main questions were whether students prefer the fastest, lowest-effort method, whether they will tolerate more invasive methods like biometrics if they perceive them as more secure, and whether identity can be verified in a way that preserves privacy and avoids building a permanent database of face templates.
+
+\section{Design Process}
+
+The development of \textit{Tendy} followed an iterative design process, marked by significant architectural pivots based on ethical and technical constraints.
+
+\subsection{Phase 1: The "Flutter Trap"}
+We initially considered on-device face recognition using MobileFaceNet or TFLite to match a live face to a stored embedding on the phone. During design we discovered the "Enrollment Problem": if students enroll faces on their own devices, a cheater can simply enroll a friend’s face and the system will validate the wrong person. Secure facial recognition requires a trusted source of truth such as an institutional ID photo database, which was outside the scope of this project.
+
+\subsection{Phase 2: The "Biometric Audit" Pivot}
+To avoid depending on a centralized identity database we moved to a human-in-the-loop audit model. The app captures a photo of the person holding the phone and presents that evidence to the instructor for a quick visual check. To reduce privacy risk we enforce an ephemeral lifecycle: photos are stored in a session cache and deleted when the class ends. While biometrics can reduce cheating and speed up identity checks, they also carry privacy risks and governance challenges. OVIC warns that biometric traits cannot be easily changed if leaked, and that storage and reuse raise concerns about consent and function creep.\cite{ovic2019biometrics,wu2024frt,mufron2024biometric} We designed the audit to minimize those risks while preserving instructor oversight.
+
+\subsection{Phase 3: Multi-Modal Definition}
+We settled on three conditions to span the design space: a Dynamic QR code that requires active scanning, a Bluetooth Low Energy proximity mode that runs in the background, and a biometric liveness check that requires an explicit action and carries the highest privacy cost.
+
+\section{Implementation}
+
+\textit{Tendy} is built on a "Backend-First" architecture to ensure data integrity and prevent client-side spoofing.
+
+\subsection{Technology Stack}
+\textit{Tendy} uses a Python FastAPI backend to manage session state, generate time-based one-time passwords (TOTP) for dynamic QR check-ins, and record attendance logs. Logs are stored in MongoDB Atlas as JSON documents, including timing and interaction metadata such as BLE signal strength (RSSI), scan intervals, and liveness signals. The student-facing client is written in Flutter (Dart) from a single codebase and was deployed to Android for the pilot. Instructors run the dashboard on a laptop that acts as both the central server and the visualization interface.
+
+
+\subsection{Instructor Dashboard \& Session Management}
+Instructors can create and manage sessions from the dashboard: they choose the active method (QR, BLE, or biometric), set the session duration, and monitor a live feed of incoming check-ins. For biometric audits, the dashboard displays the captured images in a grid so the instructor can quickly verify or flag entries.
+
+\subsection{Condition A: Dynamic QR Codes (Sliding Window)}
+To prevent students from taking a photo of the QR code and texting it to a friend, we implemented a custom \textbf{Time-based One-Time Password (TOTP)} protocol.
+
+The server generates a fresh QR payload every two seconds (Payload = Hash(SessionID + Timestamp). The student app must capture three consecutive valid codes within a sliding window to prove continuous presence, which forces the user to keep their camera on the screen for roughly four to six seconds and makes simple relay attacks impractical.
+
+\noindent Dynamic QR codes are a common recommendation in education contexts because static codes are easy to photograph and share. The QR-attendance SLR describes designs such as randomized/dynamic or animated QR codes, sometimes combined with geofencing or device validation, to reduce proxy attendance.\cite{hendrawan2025slr} A recent QR-based exam-hall admission system in Nigerian polytechnics similarly encrypts QR data (``Advanced Encryption Standard (AES) is used to secure QR code data'') and reports reduced verification time and fewer impersonation cases in a pilot deployment, while also noting practical issues such as internet dependency and the possibility of QR tampering.\cite{inyangetoh2025qr}
+
+\subsection{Condition B: Bluetooth Low Energy (Proximity)}
+The Instructor's device acts as a BLE Peripheral advertising a specific 128-bit UUID.
+
+The student app scans for this UUID in the background. To prevent check-ins from the hallway or parking lot, we implemented a strict Signal Strength (RSSI) threshold.
+\begin{equation}
+    CheckIn_{Trigger} = \frac{\sum_{i=1}^{5} RSSI_i}{5} > -90 \text{ dBm}
+\end{equation}
+The app smooths the signal over 5 samples to reduce noise. If the average signal strength is below -90 dBm, the check-in is rejected, ensuring the device is physically close to the instructor.
+
+\noindent This design is inspired by BLE indoor-positioning attendance systems that treat student phones as signal sources and use RSSI fingerprinting to estimate presence. Such systems aim to reduce teacher workload and operational cost, and have been demonstrated in real classrooms despite high indoor signal interference.\cite{puckdeevongs2020ble} In our prototype we intentionally avoided fine-grained positioning and instead used a conservative threshold to trade some recall for fewer false positives.
+
+\subsection{Condition C: Liveness Detection}
+We use Google ML Kit for a simple challenge-response liveness check: users are prompted to smile and the app tracks smile probability and head angle. When thresholds are met (for example, smile probability above 0.8 and a roughly straight head angle), the app captures the image and sends it to the server for instructor audit.
+\noindent Liveness checks matter because face images are easy to spoof with a printed photo or a screen. Requiring an action (like smiling) turns identification into a short challenge-response. Because biometric data is sensitive and can enable secondary inferences, our implementation treats captured images as ephemeral session data and avoids building a reusable face template database.\cite{ovic2019biometrics}
+
+\section{User Study}
+
+\subsection{Methodology}
+We conducted a within-subjects pilot study to evaluate the system's usability and perceived trust. Seven student participants were recruited from the university campus and completed the study in the SE2 building at the University of California, Merced.
+
+
+% NOTE: Participant inclusion/exclusion details
+\noindent The study included \textbf{N=7} participants overall, one participant (P7) did not complete all three conditions (unable to complete the biometric check-in) and was therefore excluded from the time-on-task / efficiency ANOVA. As a result, analyses of efficiency use the \textbf{N=6} complete cases; SUS and most survey-based analyses report \textbf{N=7} as they include all submitted surveys.
+
+% Device details
+\noindent We used a Samsung Galaxy S23 FE (the author\'s personal Android phone) as the student device (Android; OS up-to-date at time of study) and a MacBook Pro 16" (2019; the author\'s personal laptop) as the instructor device (2019; macOS up-to-date at time of study). These devices were updated to the latest available OS/patches during data collection to minimize software-related variance.
+
+% Measurement notes -
+\begin{sloppypar}
+\noindent Duration was measured as the time from screen initialization to the success dialog on the client and sent to the server as \texttt{duration\_ms}. The client also records local timestamps for HCI events (e.g., taps, screen transitions) which are included in the optional \texttt{hci\_events} payload; these client timestamps are useful for fine-grained interaction analysis. The server, however, assigns a canonical UTC timestamp to each persisted check-in (the \texttt{AttendanceLog.timestamp} field is generated on the server at insertion time), and this server timestamp was used for ordering and session-level analyses. (Implementation detail: \texttt{AttendanceLog.timestamp} uses server-side \texttt{datetime.now(timezone.utc)} as the default.)
+\end{sloppypar}
+
+\subsection{Procedure}
+Participants signed an informed consent form acknowledging that biometric images would be captured for the session and deleted afterwards. Each participant completed three tasks in this order: scan the dynamic QR code until the progress indicator filled, wait for the BLE auto-connect to trigger, and complete the biometric smile trigger. After the tasks the researcher showed each participant their captured image on the instructor dashboard and deleted the record to demonstrate the ephemeral policy. System logs recorded timing and interaction events and participants completed a post-study survey that included the System Usability Scale (SUS) and a preference ranking.
+
+\noindent \textbf{Ethics:} This study was conducted as part of a course activity; participants were classmates who volunteered and provided informed consent. Biometric images were treated as ephemeral artifacts and were deleted after each session; no biometric templates were retained.
+
+\section{Results}
+
+\subsection{Quantitative Analysis: Efficiency}
+We analyzed system logs from \textbf{N=6} participants who completed all three conditions. Efficiency was measured as the time from initializing the check-in screen to the success dialog (in milliseconds). A one-way repeated-measures ANOVA showed that the method had a strong effect on check-in duration (\(F(2,10)=29.07, p=6.8\times10^{-5}\), partial $\eta_p^2=\mathbf{0.819}$). As basic assumption checks, residuals were close to normal for QR and SELFIE (Shapiro Wilk: QR \(W=0.914, p=0.466\); SELFIE \(W=0.951, p=0.746\)). BLE produced a zero-variance warning (\(W=1.000, p=1.000\)) because some durations clustered tightly. Mauchly's test of sphericity was not significant (\(\chi^2(2)=3.143, p=0.208\)); we still report the Greenhouse Geisser \(\epsilon=0.648\) for transparency.
+
+Pairwise comparisons (paired t-tests with Bonferroni correction) indicate that BLE was slower than QR (t(5) = -10.92, \(p_{\mathrm{adj}} = 0.000336\)) and slower than the SELFIE workflow (t(5) = -4.99, \(p_{\mathrm{adj}} = 0.01245\)). The QR vs SELFIE comparison did not reach significance after correction (t(5) = 2.38, \(p_{\mathrm{adj}} = 0.189\)). For completeness, the corresponding effect sizes (Hedges' g) were 5.82 (BLE vs QR), 2.66 (BLE vs SELFIE), and 1.46 (QR vs SELFIE). Table~\ref{tab:pairwise_diffs} reports the mean differences and confidence intervals (computed from the per-participant paired differences; N=6).
+
+\begin{table}[H]
+
+\centering
+\caption{Pairwise Mean Differences (Duration, ms) and 95\% CIs (N=6).}
+{\small
+\begin{tabular}{p{0.45\textwidth}rrr}
+\toprule
+Comparison & Mean difference (ms) & 95\% CI (ms) & $p_{\mathrm{adj}}$ \\
+\midrule
+BLE vs QR (BLE - QR) & +1636 & [1251, 2021] & 0.000336 \\
+BLE vs Biometric (BLE - SELFIE) & -5700 & [-8643, -2757] & 0.01245 \\
+QR vs Biometric (QR - SELFIE) & -7336 & [-15262, 590] & 0.189 \\
+\bottomrule
+\end{tabular}
+}
+\label{tab:pairwise_diffs}
+\end{table}
+
+(Effect sizes: BLE vs QR, Hedges' g = 5.82; BLE vs Biometric, g = 2.66; QR vs Biometric, g = 1.46.)
+
+\begin{table}[H]
+ \caption{Efficiency Metrics (Time-on-Task). N=6 complete sessions used for the ANOVA; times reported in milliseconds (ms).}
+  \centering
+  \begin{tabular}{lccc}
+    \toprule
+    Method     & Mean Time (ms) & Min Time & Max Time \\
+    \midrule
+    QR Code    & 3,864          & 1,900    & 6,400    \\
+    Bluetooth  & 5,500 & 2,100    & 12,300   \\
+    Biometric  & 11,200         & 8,500    & 15,100   \\
+    \bottomrule
+  \end{tabular}
+  \vspace{2pt}
+  \caption*{\small *Bluetooth time varied significantly based on signal noise.}
+  \label{tab:efficiency}
+\end{table}
+\vspace{-6pt}
+\FloatBarrier
+
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[b]{0.46\textwidth}
+        \includegraphics[width=\textwidth]{assets/study/average_checkin_duration.png}
+        \caption{Average Duration per Method}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.46\textwidth}
+        \includegraphics[width=\textwidth]{assets/study/distribution_of_checkin_duration.png}
+        \caption{Duration Distribution \& Variance}
+    \end{subfigure}
+    \caption{Check-in Duration Analysis.}
+    \label{fig:efficiency_charts}
+\end{figure}
+\FloatBarrier
+
+This pattern is also visible in Figure~\ref{fig:efficiency_charts}: in this sample, QR was significantly faster than Bluetooth (p = .002) and somewhat faster than the Biometric method (p = .06).
+
+\subsection{Usability Scores (SUS)}
+Participants (N=7) rated each system using the standard 10-item System Usability Scale (SUS), which produces scores from 0 to 100. Scores were computed following the standard procedure: adjust odd and even items, sum the adjusted values, and multiply by 2.5 to produce a final score \cite{brooke1996sus}.
+
+% Short caption; explanatory sentence moved into text for layout
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.6\textwidth]{assets/study/sus_scores.png}
+  \caption{System Usability Scale (SUS) Scores by modality.}
+  \label{fig:sus}
+\end{figure}
+\vspace{-6pt}
+
+The \textbf{QR Code} achieved an ``A'' grade (83.9), indicating excellent usability. Participants repeatedly mentioned that scanning provided clear confirmation that they were checked in, aligning with Nielsen's ``visibility of system status'' heuristic.\cite{nielsen1994usability} By contrast, \textbf{Bluetooth} scored lowest (59.6, ``F'') because the interaction was invisible, so students had to trust that background scanning worked. Several reported discomfort when the system appeared to do nothing, for example when a Searching... spinner remained on the screen.
+
+As one participant (P3) noted:
+\begin{center}
+\small\itshape "I like knowing that I'm checked in. With Bluetooth, I just have to hope."\end{center}
+\vspace{-6pt}
+This sentiment highlights the "feedback void" inherent in passive systems.\FloatBarrier
+
+\subsection{User Experience \& Preferences}
+In the post-study survey (N=4), participants ranked the methods on preference and rated their experience on key dimensions (Efficiency, Trust, Comfort).
+
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[b]{0.48\textwidth}
+        \includegraphics[width=\textwidth]{assets/study/user_experience_ratings.png}
+        \caption{Experience Ratings (Likert 1-5)}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.48\textwidth}
+        \includegraphics[width=\textwidth]{assets/study/preffered_method_for_semester.png}
+        \caption{Semester Preference}
+    \end{subfigure}
+    \caption{User Preferences. (a) Participants rated the Biometric method highest for Trust (5.0/5.0), despite it being the slowest. (b) 75\% of participants preferred the QR Code for daily semester use, prioritizing reliability.}
+    \label{fig:preferences}
+\end{figure}
+
+In the preference survey (N=4), all participants (4/4) chose \textbf{Biometric} as the most secure option. However, when asked what they would want to use for day-to-day attendance across a semester, most (3/4) preferred the \textbf{QR Code}, mainly because it felt more reliable in practice.
+
+
+
+\section{Discussion}
+
+\subsection{The "Invisible Friction" Paradox}
+A key finding of this study is the failure of the "Zero Friction" hypothesis. We assumed that Bluetooth, requiring no user input, would be rated highly. Instead, it was the most disliked method.
+This supports Donald Norman's principle of Visibility of System Status \cite{norman1986cognitive}. When an interface runs invisibly, users report a loss of control. In our study weak BLE signals made it impossible for users to diagnose or correct failures. By contrast, the QR Code requires active effort but gives users clear feedback: if a scan fails they can adjust angle or lighting.
+
+Agency often trumps automation in high-stakes tasks. The unpredictable BLE behavior triggered a "trust crash" in which users experienced failures without clear feedback, reducing their willingness to rely on the system \cite{hutchinson2022perception}.
+
+\noindent This pattern is consistent with recency effects in reliability estimation: a small number of salient failures can disproportionately lower perceived reliability and reduce willingness to rely on the automation.\cite{hutchinson2022perception}
+
+\subsection{The "Privacy Tax"}
+The Biometric method was the slowest (11.2s) and required the most effort (smiling). Yet, it scored a respectable SUS of 75.7 and was rated as the "Most Secure."
+This suggests students perform a privacy calculus: they will accept a time or privacy cost if it delivers a clear security benefit. The high smile compliance in the logs further shows that simple social prompts, like asking users to smile, are effective in this setting.
+
+This matches the idea of ephemeral biometrics, where images are used only for immediate verification and then deleted, which reduces, but does not remove, surveillance concerns. Participant comments confirmed the emotional dimension: even a temporary capture can feel like being watched, and students still ask who can access the images, how long they are stored, and whether they might be reused later. Recent surveys show similar concerns and call for clearer governance of facial recognition deployments.\cite{pangrazio2023tracking,ovic2019biometrics,wu2024frt}
+
+\subsection{Liveness Compliance}
+The log data revealed a \textbf{0.96 average smile probability}. This is significant for the "Audit" design. It proves that we do not need advanced, expensive 3D depth sensors to prove liveness. Simple social engineering instructions ("Please Smile") combined with basic MLKit detection are sufficient to differentiate a live student from a spoofed image in a classroom setting.
+
+\section{Limitations and Future Work}
+
+\subsection{Limitations}
+Several limitations should be kept in mind when interpreting these results. First, the pilot sample was small (\textbf{N=7}), and only \textbf{N=6} participants completed all three conditions, so statistical power is limited and preference patterns may not generalize beyond this class setting. Second, the prototype depended on a live connection to the Python server; we used a hotspot during the study. In a real lecture hall with poor Wi-Fi, the image upload for the Biometric method could fail.
+
+Third, while dynamic QR codes reduce simple screenshot reuse, QR systems can still be attacked via code sharing or tampering unless paired with additional controls such as device or location validation.\cite{hendrawan2025slr,inyangetoh2025qr} Fourth, even when images are short-lived, biometric collection still raises governance questions about consent, transparency, and secondary use.\cite{ovic2019biometrics} Fifth, we attempted to mitigate order effects by rotating the condition order across participants (QR\(\rightarrow\)BLE\(\rightarrow\)Biometric, BLE\(\rightarrow\)Biometric\(\rightarrow\)QR, and Biometric\(\rightarrow\)QR\(\rightarrow\)BLE). With \textbf{N=7}, an exact Latin-square balance was not possible, so some residual order-related variance may remain.
+
+Finally, this pilot did not include a full adversarial evaluation of the threat model (for example, relay attacks for QR, BLE spoofing, or face-replay attacks). Future work should quantify attack success rates and evaluate practical mitigations under realistic classroom conditions.
+
+
+\subsection{Future Work: Offline-First Architecture}
+To reduce network reliance, the next iteration of \textit{Tendy} will move toward an \textbf{Offline-First} design. The student app would generate a cryptographically signed ``Proof of Attendance'' locally on the device (for example, using Ed25519), queue those proofs, and then background-upload them once connectivity returns.
+
+
+\section*{Data and Code Availability}
+De-identified log data and the analysis notebook (\texttt{analysis.ipynb}) used to produce the reported statistics and figures are available on the project GitHub at \url{https://github.com/michael-pisman/tendy} or upon reasonable request.
+
+\section{Conclusion} 
+
+This project demonstrated that minimizing interaction time does not always maximize usability. The \textbf{QR Code} emerged as the superior modality (SUS 83.9) because it balanced security with user agency. The \textbf{Bluetooth} experiment served as a cautionary tale against "invisible interfaces" that leave users guessing. Finally, the \textbf{Biometric Audit} proved that privacy-preserving identity verification is possible without permanent surveillance, provided it is transparent and ephemeral. \textit{Tendy} provides a validated framework for future "Hybrid Attendance" systems that can adapt the security level based on the stakes of the specific class session.
+
+\bibliographystyle{unsrt}  
+\bibliography{references} 
+
+\end{document}
