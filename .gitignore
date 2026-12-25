@@ -246,3 +246,21 @@ app/api/__init__.py
 *.iml
 .idea/
 .DS_Store
+
+# LaTeX build intermediates (paper/)
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.out
+*.synctex.gz
+*.lof
+*.lot
+*.toc
+
+# Per-project editor dirs
+paper/.vscode/
+
+# Third-party downloaded papers — copyrighted; kept locally, not redistributed
+paper/papers/
